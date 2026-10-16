@@ -24204,11 +24204,16 @@ function captureReadonlyProjection(input) {
     }
   }
   const outputIds = [...new Set(transformed.filter((core) => !core.id.startsWith("acp_summary_")).map((core) => baseId(core.id)))].filter((id) => input.originalMessages.has(id));
+  if (input.projectedOutput.length !== outputIds.length) throw new AcpReadonlyError("invalid_request");
+  const origins = /* @__PURE__ */ new Map();
+  for (const [index, message] of input.projectedOutput.entries()) {
+    origins.set(message, origins.has(message) ? null : outputIds[index]);
+  }
   const context = [];
   for (const [index, message] of output.entries()) {
     const msg = message;
     if (msg.role === "system") continue;
-    const cores = grouped.get(outputIds[index] ?? "");
+    const cores = grouped.get(origins.get(message) ?? "");
     const refs = cores ? refsFor(cores, rawIndexes.get(cores[0].id)) : [`s${index}`];
     const text = messageText(message, currentWork);
     const kind = !cores ? "synthetic" : msg.role === "toolResult" ? "tool-result" : cores.some((core) => core.contentType === "tool-call") ? "tool-call" : msg.role === "assistant" ? "assistant" : "user";
@@ -24985,6 +24990,7 @@ function wireContextTransform(pi, runtime, standDownIfProxied, readonlyContext) 
       });
       const originalById = collectOriginals(entries);
       let rebuilt = coreOutToAgentMessages(turn.messages, originalById);
+      const readonlyProjectedOutput = [...rebuilt];
       const reasoningDrop = runtime.reasoningDropFor(ctx);
       const droppedThinking = dropCompressReasoning(rebuilt, reasoningDrop);
       if (droppedThinking !== rebuilt) {
@@ -25095,6 +25101,7 @@ ${rendered.text}${example}`);
           originals: coreMessages,
           originalMessages: originalById,
           transformed: turn.messages,
+          projectedOutput: readonlyProjectedOutput,
           output: rebuilt,
           state: turn.state,
           unattributedIds: new Set(entries.filter((entry) => entry.type !== "message").map((entry) => entry.id))

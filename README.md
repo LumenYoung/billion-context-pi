@@ -96,11 +96,11 @@ Each message gets an invisible `<acp>` ref tag (`m00001`, `m00002`, ...) visible
 
 Pi's built-in auto-compaction is cancelled — billion-context is the sole context manager.
 
-## Read-only context integration API
+## Advisor read-only bridge (maintained fork)
 
-Compatible Pi extensions can acquire a bounded, session-bound ACP text projection and retrieve disclosed original evidence without accessing ACP state or invoking mutating tools. The interface is for trusted extension hosts; it is not exposed directly to a model and is not a general filesystem or session-reading API.
+The `LumenYoung/billion-context-pi` fork retains the upstream compression core and adds only the Advisor read-only bridge as private runtime behavior. Trusted consumers can read a bounded ACP text projection and disclosed historical evidence without accessing ACP state or mutating compression.
 
-The API is currently a **development-build contract**. A consumer and ACP build that use it must be deployed and validated together. See [Read-only context integration API](docs/readonly-context.md) for the event contract, immutable snapshot semantics, disclosure requirements, lifecycle handling, and hard limits.
+The bridge is a **development-build contract**, not an upstream npm API; validate its producer and consumer together. See the [API contract and safety limits](docs/readonly-context.md) and [remote Git installation workflow](docs/pi-git-install.md).
 
 ## Plugin compatibility & ordering
 

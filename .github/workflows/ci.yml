@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [master, integrate/upstream-0.1.82-20260929]
+    branches: [master, 2026-10-01_pi-production-install]
   push:
-    branches: [master, integrate/upstream-0.1.82-20260929]
+    branches: [master, 2026-10-01_pi-production-install]
 
 jobs:
   test:
@@ -27,6 +27,10 @@ jobs:
         run: |
           test -n "$(git ls-files -- dist)"
           npm install --omit=dev --legacy-peer-deps --package-lock=false
+          test -r dist/index.js
+          test -r dist/index.d.ts
+          test -r dist/contract.d.ts
+          node --input-type=module -e "import('./dist/contract.js')"
       - run: npm ci
       - run: npm run typecheck
       # build before test: tests/host-api.test.ts resolves "billion-context-pi"
@@ -38,7 +42,6 @@ jobs:
         run: |
           git status --short --untracked-files=all -- dist
           test -z "$(git status --porcelain --untracked-files=all -- dist)"
-      - run: npm run test:packaging
       - run: npm test
 
   pr-validation:

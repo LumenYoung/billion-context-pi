@@ -61,6 +61,8 @@ export function captureReadonlyProjection(input: {
   originalMessages: ReadonlyMap<string, SessionMessageEntry["message"]>;
   unattributedIds?: ReadonlySet<string>;
   transformed: readonly CoreMessage[];
+  /** Unmodified conversion output: object identity binds final messages to their source. */
+  projectedOutput: readonly SessionMessageEntry["message"][];
   output: readonly SessionMessageEntry["message"][];
   state: CompressionState;
   now?: number;
@@ -187,11 +189,17 @@ export function captureReadonlyProjection(input: {
     }
   }
   const outputIds = [...new Set(transformed.filter((core) => !core.id.startsWith("acp_summary_")).map((core) => baseId(core.id)))].filter((id) => input.originalMessages.has(id));
+  if (input.projectedOutput.length !== outputIds.length) throw new AcpReadonlyError("invalid_request");
+  const origins = new Map<SessionMessageEntry["message"], string | null>();
+  for (const [index, message] of input.projectedOutput.entries()) {
+    // Repeated objects are ambiguous; inserted/reconstructed final messages are unknown.
+    origins.set(message, origins.has(message) ? null : outputIds[index]!);
+  }
   const context: AcpReadonlyRecord[] = [];
   for (const [index, message] of output.entries()) {
     const msg = message as { role: string; content?: unknown; toolName?: string };
     if (msg.role === "system") continue;
-    const cores = grouped.get(outputIds[index] ?? "");
+    const cores = grouped.get(origins.get(message) ?? "");
     const refs = cores ? refsFor(cores, rawIndexes.get(cores[0]!.id)!) : [`s${index}`];
     const text = messageText(message, currentWork);
     const kind = !cores ? "synthetic" : msg.role === "toolResult" ? "tool-result" : cores.some((core) => core.contentType === "tool-call") ? "tool-call" : msg.role === "assistant" ? "assistant" : "user";

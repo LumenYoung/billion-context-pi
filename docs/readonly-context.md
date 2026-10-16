@@ -1,8 +1,8 @@
 # Read-only context integration API
 
-> **Development API:** This interface is available only in builds that contain it. It is not an npm-release compatibility promise. An ACP consumer and producer using this interface must be deployed and validated together.
+> **Fork API:** This is the maintained fork's Advisor bridge, not an upstream npm-release compatibility promise. Deploy and validate a compatible ACP producer and consumer together; see [Git installation maintenance](pi-git-install.md).
 
-The API lets another Pi extension consult the ACP-transformed context for the current session without accessing ACP runtime state, session sidecar files, or the mutating ACP tools. It is intended for an extension host, not for a model-facing tool.
+The bridge lets a trusted Pi extension read the current session's ACP-transformed context and disclosed historical evidence without accessing ACP runtime state, session sidecars or mutating tools. It does not replace upstream compression or token accounting and is not itself a model-facing tool.
 
 ## Contract
 
@@ -43,7 +43,7 @@ The projection is immutable and session-bound. It retains ACP message and block 
 
 - Executor system instructions, thinking, and images are omitted.
 - Tool calls are inert text, not executable tools.
-- Records carry tool provenance and whether that provenance is complete.
+- Records carry tool provenance and whether that provenance is complete. Retained output messages keep their source attribution across insertion, filtering and reordering; unmatched or ambiguous messages have incomplete provenance.
 - The projection is not guaranteed to match transformations performed later by another extension or provider.
 
 A consumer must treat every record as untrusted evidence. It should apply disclosure and secret-redaction policy to the complete record in `sanitize` before any search, snippet generation, or page splitting. If a record has incomplete provenance or violates a disclosure rule, withhold it by returning `null`.
@@ -70,7 +70,7 @@ The producer enforces these hard limits:
 | Historical evidence scanned by one search | 64 MiB |
 | Records in a capture | 32,768 |
 | Metadata traversal | 262,144 nodes, depth 64 |
-| Page size | 1–64 KiB |
+| Page size (`maxBytes`) | 1–64 KiB; default 64 KiB |
 | Returned bytes per lease | 512 KiB, including metadata |
 | Requests per lease | 64 |
 | Concurrent pending acquisitions and leases per bridge | 2 |
@@ -78,7 +78,9 @@ The producer enforces these hard limits:
 | Lease lifetime from capture | 5 minutes |
 | Acquisition and operation deadline | 5 seconds |
 | Search query | nonempty, at most 256 characters |
-| Search result limit | 1–20 |
+| Search result limit (`limit`) | 1–20; default 10 |
+
+`maxBytes` is an integer byte count and `limit` is an integer result count. Invalid values reject with `invalid_request`; they are not clamped.
 
 The current ACP view and historical evidence have separate capacities. A small current view can be acquired even when the captured history is too large to retain in full. Captured records and metadata remain immutable after capture; the producer does not retain mutable session objects for later projection.
 
@@ -88,30 +90,8 @@ The producer preserves known references for historical evidence it could not ret
 
 A consumer needs additional limits appropriate to its own model window, prompt construction, tool loop, response budget, and cancellation policy. Producer byte limits do not guarantee that every allowed page can fit in a particular model request.
 
-## Test a paired build
+## Consumer integration and validation
 
-Build the ACP checkout, then run the Advisor's opt-in SDK fixture with paths appropriate to the local checkouts and Pi SDK installation:
+Bind model-visible `search_context` and `decompress` handlers to one lease. Do not expose compression, Executor tools, filesystem access, identity-bearing parameters, or snapshot/session metadata to the model. Release the lease on every completion, error, timeout and late acquisition response.
 
-```bash
-cd /path/to/billion-context-pi
-npm run build
-
-cd /path/to/pi-advisor
-ADVISOR_TEST_ACP=/path/to/billion-context-pi \
-ADVISOR_TEST_SDK=/path/to/node_modules/@earendil-works/pi-coding-agent \
-bun test test/acp-sdk.test.ts
-```
-
-The fixture requires the ACP build output and runs the actual extension pair with an isolated temporary home, session storage, and offline scripted model transport. It checks the producer/consumer type contract and must cover both extension load orders, session isolation, lifecycle invalidation, disclosure and redaction, and model-issued retrieval. It does not replace reloaded-TUI visual validation of the consumer's call, streaming, response, error, and blocked states.
-
-## Consumer checklist
-
-Before exposing this integration to an Advisor-like model:
-
-1. Acquire a lease only for the current session and only through the event contract.
-2. Sanitize complete records before search or paging, and deny incomplete or disallowed provenance.
-3. Bind model-visible `search_context` and `decompress` handlers to one lease. Do not expose compression, executor tools, filesystem access, or identity-bearing parameters.
-4. Keep snapshot and session metadata out of model messages.
-5. Enforce model-loop, prompt, response, timeout, and cancellation limits in addition to ACP's limits.
-6. Release the lease on every completion, error, timeout, and late acquisition response.
-7. Validate both extension load orders, session isolation, lifecycle invalidation, redaction, and model-tool round trips in an isolated Pi SDK fixture before enabling the pair.
+Before enabling a paired build, validate both extension load orders, session isolation, lifecycle invalidation, disclosure/redaction and model-issued retrieval. After deployment, reload or restart Pi and check the consumer's consultation, streaming, response, error and blocked states. Build and installation checks alone do not establish paired runtime acceptance.

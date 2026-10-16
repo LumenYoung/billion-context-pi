@@ -31,7 +31,7 @@ export function fixture(text = "ORIGINAL_EVIDENCE password=secret-secret . ".rep
   const turn = core.processTurn({ messages: all, state: compression.state, config, tokenCount: 2000 });
   const originalMessages = new Map(entries.map((item) => [item.id, item.message]));
   const output = coreOutToAgentMessages(turn.messages, originalMessages);
-  return { originals: all, originalMessages, transformed: turn.messages, output, state: turn.state, entries };
+  return { originals: all, originalMessages, transformed: turn.messages, projectedOutput: [...output], output, state: turn.state, entries };
 }
 
 export function capture(input = fixture(), sessionId = "session-a") {

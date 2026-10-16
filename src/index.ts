@@ -713,6 +713,7 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
 
     const originalById = collectOriginals(entries);
     let rebuilt = coreOutToAgentMessages(turn.messages, originalById);
+    const readonlyProjectedOutput = [...rebuilt];
     // [#336] Request-time reasoning drop, aligned with opencode-acp #377:
     // compress calls are hard-exempt from compression, so their thinking
     // rides along every request as an unreclaimable floor. Round closure is
@@ -941,7 +942,7 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
     if (!ctx.hasUI) await updateCheck;
     if (runtime.adapter.enabled !== false) {
       readonlyContext.capture(sid, generation, {
-        originals: coreMessages, originalMessages: originalById, transformed: turn.messages, output: rebuilt, state: turn.state,
+        originals: coreMessages, originalMessages: originalById, transformed: turn.messages, projectedOutput: readonlyProjectedOutput, output: rebuilt, state: turn.state,
         unattributedIds: new Set(entries.filter((entry) => entry.type !== "message").map((entry) => entry.id)),
       });
     } else {

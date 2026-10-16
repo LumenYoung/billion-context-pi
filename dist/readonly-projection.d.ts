@@ -15,6 +15,8 @@ export declare function captureReadonlyProjection(input: {
     originalMessages: ReadonlyMap<string, SessionMessageEntry["message"]>;
     unattributedIds?: ReadonlySet<string>;
     transformed: readonly CoreMessage[];
+    /** Unmodified conversion output: object identity binds final messages to their source. */
+    projectedOutput: readonly SessionMessageEntry["message"][];
     output: readonly SessionMessageEntry["message"][];
     state: CompressionState;
     now?: number;

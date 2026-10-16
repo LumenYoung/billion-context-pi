@@ -36,7 +36,7 @@ async function setup(order, evidence) {
   manager.appendMessage(assistant([{ type: "toolCall", id: "evidence-call", name: "bash", arguments: { command: "echo offline" } }]));
   manager.appendMessage(toolResult("bash", "evidence-call", evidence.repeat(1000)));
   manager.appendMessage(user("Continue the task"));
-  const context = () => runner.emitContext(manager.buildSessionContext().messages);
+  const context = () => runner.emitContext([{ role: "system", content: "Host policy, not session history" }, ...manager.buildSessionContext().messages]);
   const acquire = (changes = {}) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("read-only event was not answered")), 2000);
     consumer.events.emit(ACP_READONLY_CONTEXT_EVENT, { version: 1, sessionId: manager.getSessionId(), signal: new AbortController().signal, sanitize: (record) => record.provenanceComplete ? record.text.replaceAll("password=secret", "[REDACTED]") : null, ...changes, respond: (result) => { clearTimeout(timer); resolve(result); } });
@@ -46,7 +46,16 @@ async function setup(order, evidence) {
   const initial = await acquire(); assert.ok(initial.ok);
   const hits = await initial.lease.search({ query: evidence.split(" ")[0] });
   const ref = hits.records.find((record) => record.kind === "tool-result").ref;
+  const currentEvidence = (await initial.lease.context()).records.find((record) => record.kind === "tool-result" && record.text.includes(evidence.split(" ")[0]));
+  assert.equal(currentEvidence.ref, ref, "host system messages must not shift current-view references");
+  assert.deepEqual(currentEvidence.toolNames, ["bash"]);
   initial.lease.release();
+  const restricted = await acquire({ sanitize: (record) => record.provenanceComplete && !record.toolNames.includes("bash") ? record.text : null });
+  assert.ok(restricted.ok);
+  try {
+    assert.ok(!JSON.stringify(await restricted.lease.context()).includes(evidence.split(" ")[0]), "host system messages must not bypass tool disclosure");
+    assert.deepEqual((await restricted.lease.search({ query: evidence.split(" ")[0] })).records, []);
+  } finally { restricted.lease.release(); }
   const args = { content: [{ startId: ref, endId: ref, summary: "A safe summary of offline evidence collected by the Executor for the ongoing task." }] };
   manager.appendMessage(assistant([{ type: "toolCall", id: "compress-test", name: "compress", arguments: args }]));
   const compressed = await runner.getToolDefinition("compress").execute("compress-test", args, new AbortController().signal, undefined, runner.createContext());
@@ -91,7 +100,7 @@ try {
   await first.context();
   await assert.rejects(enabledLease.context(), (error) => error.code === "stale");
   assert.deepEqual(await first.acquire(), { ok: false, error: "stale" });
-  console.log("real SDK built ACP: both load orders, compression, context, retrieval, isolated sessions, lifecycle, disabled config, redaction passed");
+  console.log("real SDK built ACP: both load orders, compression, context, retrieval, isolated sessions, lifecycle, disabled config, redaction, host-system attribution and tool disclosure passed");
 } finally {
   for (const session of sessions) {
     await session.extensionRunner.emit({ type: "session_shutdown" });

@@ -95,6 +95,12 @@ assign refs → sync blocks → prune → filter → hide calls → recommend �
 
 Pi 内置的自动压缩会被取消 —— billion-context 是唯一的上下文管理者。
 
+## Advisor 只读桥（维护的 fork）
+
+`LumenYoung/billion-context-pi` fork 保留 upstream 的压缩核心，私有运行时行为仅增加 Advisor 只读桥。受信任的调用方可读取有界的 ACP 文本投影及按披露策略开放的历史证据，无需访问 ACP 状态或执行修改压缩状态的操作。
+
+该桥是**开发构建契约**，不是 upstream npm API；生产方和消费方必须配套验证。详见 [API 契约与安全限制](docs/readonly-context.md)及[远程 Git 安装流程](docs/pi-git-install.md)。
+
 ## 插件兼容性与排序
 
 billion-context 通过拦截 Pi 的 `context` 事件接管上下文管理。**Pi 没有插件优先级机制** —— 当多个扩展为同一个事件注册 handler 时,它们按固定顺序(加载顺序)执行,没有 `priority`/`weight` 字段,用户也无法控制顺序。`context` 事件尤其是一个*管线*:每个 handler 都接收上一个 handler 的输出,没有短路,**最后一个** handler 对发给模型的内容拥有最终决定权。

@@ -22,7 +22,6 @@
 	},
 	"files": [
 		"dist",
-		"scripts/prepare.mjs",
 		"schema",
 		"README.md",
 		"LICENSE"
@@ -46,8 +45,6 @@
 		"test": "node --import tsx --test tests/*.test.ts",
 		"typecheck": "tsc --noEmit",
 		"build": "tsup && tsc --emitDeclarationOnly",
-		"prepare": "node scripts/prepare.mjs",
-		"test:packaging": "node --test tests/prepare.test.mjs",
 		"e2e": "node scripts/e2e/run-e2e.mjs"
 	},
 	"keywords": [
