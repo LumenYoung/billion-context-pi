@@ -8,7 +8,10 @@ import { test } from "node:test";
 
 test("built ACP extension shares immutable retrieval over the real Pi SDK event bus in either load order", { timeout: 120000 }, () => {
   const cwd = fileURLToPath(new URL("..", import.meta.url));
-  execFileSync("npm", ["run", "build"], { cwd, timeout: 60000, stdio: "pipe" });
+  const npmCli = process.env.npm_execpath;
+  execFileSync(npmCli ? process.execPath : "npm", npmCli ? [npmCli, "run", "build"] : ["run", "build"], {
+    cwd, timeout: 60000, stdio: "pipe", shell: !npmCli && process.platform === "win32",
+  });
   const home = mkdtempSync(join(tmpdir(), "acp-readonly-sdk-"));
   try {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/API_KEY|TOKEN|SECRET|BILLION_CONTEXT_PROXY|PI_ACP/.test(key)));
