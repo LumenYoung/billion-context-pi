@@ -402,7 +402,7 @@ export function collectOriginals(entries: Array<{
   customType?: string;
   display?: boolean;
   details?: unknown;
-  timestamp?: string;
+  timestamp?: string | number;
 }>): Map<string, AgentMessage> {
   const map = new Map<string, AgentMessage>();
   for (const entry of entries) {
@@ -412,13 +412,19 @@ export function collectOriginals(entries: Array<{
       const content = typeof entry.content === "string"
         ? [{ type: "text" as const, text: entry.content }]
         : entry.content;
+      const parsed = typeof entry.timestamp === "number"
+        ? entry.timestamp
+        : typeof entry.timestamp === "string"
+          ? Date.parse(entry.timestamp)
+          : Number.NaN;
+      const timestamp = Number.isFinite(parsed) ? parsed : 0;
       map.set(entry.id, {
         role: "custom",
         customType: entry.customType ?? "",
         content,
         display: entry.display ?? true,
         details: entry.details,
-        timestamp: entry.timestamp ? new Date(entry.timestamp).getTime() : Date.now(),
+        timestamp,
       } as AgentMessage);
     }
   }

@@ -303,6 +303,19 @@ test("issue #691 end-to-end: restored role:custom is projected to user by Pi's c
   );
   assert.ok(llmCustom, "custom message reaches the provider as a user message");
   assert.equal(llmCustom.role, "user", "convertToLlm projects role:custom → role:user for the provider");
+  assert.equal(llmCustom.timestamp, Date.parse("2026-01-01T00:00:00.000Z"), "numeric timestamp preserved through convertToLlm");
+});
+
+test("collectOriginals falls back to 0 when custom_message has missing or unparseable timestamp", () => {
+  const originalById = collectOriginals([
+    { type: "custom_message", id: "missing", customType: "intercom", content: "no ts" },
+    { type: "custom_message", id: "invalid", customType: "intercom", timestamp: "not-a-date", content: "bad ts" },
+    { type: "custom_message", id: "numeric", customType: "intercom", timestamp: 1796284200000, content: "num ts" },
+  ]);
+
+  assert.equal((originalById.get("missing") as { timestamp?: unknown }).timestamp, 0);
+  assert.equal((originalById.get("invalid") as { timestamp?: unknown }).timestamp, 0);
+  assert.equal((originalById.get("numeric") as { timestamp?: unknown }).timestamp, 1796284200000);
 });
 
 test("entriesToCoreMessages still skips compaction and model_change", () => {
