@@ -12214,6 +12214,27 @@ function coreOutToAgentMessages(coreOut, originalById) {
   }
   return out;
 }
+function collectOriginals(entries) {
+  const map = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    if (entry.type === "message" && entry.message) {
+      map.set(entry.id, entry.message);
+    } else if (entry.type === "custom_message") {
+      const content = typeof entry.content === "string" ? [{ type: "text", text: entry.content }] : entry.content;
+      const parsed = typeof entry.timestamp === "number" ? entry.timestamp : typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : Number.NaN;
+      const timestamp = Number.isFinite(parsed) ? parsed : 0;
+      map.set(entry.id, {
+        role: "custom",
+        customType: entry.customType ?? "",
+        content,
+        display: entry.display ?? true,
+        details: entry.details,
+        timestamp
+      });
+    }
+  }
+  return map;
+}
 function compactedArgsFrom(kernelText, originalArgs) {
   if (!kernelText) return null;
   const start = kernelText.indexOf("{");
@@ -25248,18 +25269,6 @@ function wireThrottleRetry(pi, runtime) {
   pi.on("session_shutdown", (_event, ctx) => {
     runtime.throttleDrop(ctx.sessionManager.getSessionId());
   });
-}
-function collectOriginals(entries) {
-  const map = /* @__PURE__ */ new Map();
-  for (const entry of entries) {
-    if (entry.type === "message" && entry.message) {
-      map.set(entry.id, entry.message);
-    } else if (entry.type === "custom_message") {
-      const content = typeof entry.content === "string" ? [{ type: "text", text: entry.content }] : entry.content;
-      map.set(entry.id, { role: "user", content });
-    }
-  }
-  return map;
 }
 function collectCompressOutcomes(entries, startIndex) {
   const out = [];

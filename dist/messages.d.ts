@@ -68,4 +68,22 @@ export declare function messageIdentity(message: unknown): string;
 export declare function messageRef(message: unknown): string | undefined;
 export declare function matchesStoredText(stored: string, visible: string): boolean;
 export declare function coreOutToAgentMessages(coreOut: CoreMessage[], originalById: Map<string, AgentMessage>): AgentMessage[];
+/** Build the id → original-AgentMessage map that coreOutToAgentMessages()
+ *  restores from. `message` entries keep their original verbatim;
+ *  `custom_message` entries are restored as role:"custom" with
+ *  customType/details/display/timestamp intact (issue #691) so downstream
+ *  context handlers can still recognise their own messages. The user-text
+ *  projection for the provider is Pi's job at the LLM boundary (convertToLlm
+ *  maps role:"custom" → role:"user"), not ours — rewriting to role:"user"
+ *  here stripped the fields other extensions match on. */
+export declare function collectOriginals(entries: Array<{
+    type: string;
+    id: string;
+    message?: AgentMessage;
+    content?: unknown;
+    customType?: string;
+    display?: boolean;
+    details?: unknown;
+    timestamp?: string | number;
+}>): Map<string, AgentMessage>;
 export {};
