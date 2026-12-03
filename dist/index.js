@@ -23478,6 +23478,7 @@ function buildRepetitionAbortNotice(toolName, count) {
 function wireToolGuardrails(pi, runtime) {
   const trackers = /* @__PURE__ */ new Map();
   const pendingWarns = /* @__PURE__ */ new Map();
+  const pendingAborts = /* @__PURE__ */ new Set();
   pi.on("tool_call", (event, ctx) => {
     if (isBashToolCall(event)) {
       const t = resolveBashTimeout(event.input, runtime.adapter.toolBashDefaultTimeout);
@@ -23500,16 +23501,26 @@ function wireToolGuardrails(pi, runtime) {
       const msg = buildRepetitionAbortNotice(decision.toolName, decision.count);
       logWarn("guardrail", { event: "repetition-abort", sid, tool: decision.toolName, count: decision.count });
       if (ctx.hasUI) ctx.ui.notify(`[ACP] ${msg}`, "warning");
-      try {
-        ctx.abort();
-      } catch {
-      }
-      return { block: true, reason: msg };
+      pendingAborts.add(sid);
+      return { block: true, reason: msg, terminate: true };
     }
     if (decision.action === "warn") {
       logInfo("guardrail", { event: "repetition-warn", sid, tool: decision.toolName, count: decision.count });
       pendingWarns.set(event.toolCallId, decision.count);
     }
+  });
+  pi.on("tool_execution_end", (_event, ctx) => {
+    const sid = ctx.sessionManager.getSessionId();
+    if (!pendingAborts.delete(sid)) return;
+    try {
+      ctx.abort();
+    } catch {
+    }
+  });
+  pi.on("agent_end", (_event, ctx) => {
+    const sid = ctx.sessionManager.getSessionId();
+    pendingAborts.delete(sid);
+    trackers.get(sid)?.reset();
   });
   pi.on("tool_result", (event) => {
     const isBash = isBashToolResult(event);
@@ -23541,7 +23552,9 @@ function wireToolGuardrails(pi, runtime) {
     trackers.get(ctx.sessionManager.getSessionId())?.reset();
   });
   pi.on("session_shutdown", (_e2, ctx) => {
-    trackers.delete(ctx.sessionManager.getSessionId());
+    const sid = ctx.sessionManager.getSessionId();
+    trackers.delete(sid);
+    pendingAborts.delete(sid);
   });
 }
 
